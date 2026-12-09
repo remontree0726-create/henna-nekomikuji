@@ -728,6 +728,26 @@
 
     state = loadSaved();
 
+    /* QA用の一時フック（確認が終わったら削除するにゃ） */
+    try {
+      var qa = new URLSearchParams(window.location.search);
+      var qaGrade = qa.get("qa_grade");
+      if (qaGrade && DATA.grades[qaGrade]) {
+        var qaTopic = qa.get("qa_topic") || "total";
+        var qaFortune = qa.get("qa_text") || DATA.fortunes[qaTopic][qaGrade][parseInt(qa.get("qa_f") || "0", 10)];
+        var qaItems = poolFor("items", qaTopic, qaGrade);
+        var qaActions = poolFor("actions", qaTopic, qaGrade);
+        state = {
+          date: jstDateKey(),
+          topic: qaTopic,
+          grade: qaGrade,
+          fortune: qaFortune,
+          item: qaItems[parseInt(qa.get("qa_i") || "0", 10)],
+          action: qaActions[parseInt(qa.get("qa_a") || "0", 10)]
+        };
+      }
+    } catch (e) { /* QAフックは確認用 */ }
+
     el.draw.addEventListener("click", function () {
       var selected = el.topics.querySelector(".topic.is-selected");
       var topic = selected ? selected.getAttribute("data-topic") : "total";
