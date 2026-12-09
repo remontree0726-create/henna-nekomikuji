@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ヘンな猫みくじ｜茶トラ猫が今日のあなたを占うにゃ</title>
+<meta name="description" content="茶トラ猫が今日のあなたを占うにゃ。お金・仕事、恋愛・人間関係、元気・メンタル、今日の総合運から選んで、1日1回おみくじを引いてみて。">
+<meta name="theme-color" content="#FFF6E7">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ヘンな猫みくじ">
+<meta property="og:title" content="ヘンな猫みくじ｜茶トラ猫が今日のあなたを占うにゃ">
+<meta property="og:description" content="気になることを選んで、ネコにおみくじを引いてもらうにゃ。今日の運勢、ネコが占ってあげるにゃ。">
+<meta property="og:url" content="https://remontree0726-create.github.io/henna-nekomikuji/">
+<meta property="og:image" content="https://remontree0726-create.github.io/henna-nekomikuji/assets/02-corner-peek.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/01-front-default.png">
+<link rel="apple-touch-icon" href="assets/01-front-default.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+  <main id="screen-home" class="screen home">
+    <header class="brand">
+      <p class="brand-sub">茶トラ猫が今日のあなたを占うにゃ</p>
+      <h1 class="brand-title">ヘンな猫みくじ</h1>
+    </header>
+
+    <div class="cat-stage">
+      <span class="spark spark-a">✦</span>
+      <span class="spark spark-b">✦</span>
+      <img class="cat" src="assets/02-corner-peek.png" alt="のぞきこむ茶トラ猫のイラスト" width="720" height="720">
+    </div>
+
+    <p class="lead">今日の運勢、ネコが占ってあげるにゃ</p>
+    <p class="lead-small">気になることをひとつ選んでにゃ</p>
+
+    <div class="topics" id="topics" role="group" aria-label="占いたいことを選ぶ"></div>
+
+    <p class="again-banner" id="home-again" hidden>今日のみくじはもう引いたにゃ。また明日！</p>
+    <button class="draw" id="draw" type="button">
+      <span class="draw-paw" aria-hidden="true">🐾</span>
+      <span id="draw-label">みくじを引く</span>
+    </button>
+    <p class="note">※おみくじは1日1回までにゃ。</p>
+  </main>
+
+  <section id="screen-result" class="screen result" hidden>
+    <button class="back" id="back" type="button">← トップにもどる</button>
+
+    <div class="omikuji">
+      <div class="omikuji-band">
+        <span class="omikuji-band-small">今日のおみくじ</span>
+        <span class="omikuji-band-title">ヘンな猫みくじ</span>
+      </div>
+      <div class="omikuji-body">
+        <p class="again-banner" id="result-again" hidden>今日のみくじはもう引いたにゃ。また明日！</p>
+        <div class="cat-frame">
+          <img id="result-cat" src="assets/01-front-default.png" alt="今日の茶トラ猫">
+        </div>
+        <p class="topic-pill" id="result-topic">今日の総合運</p>
+        <p class="grade" id="result-grade">大吉</p>
+        <p class="fortune" id="result-fortune"></p>
+        <div class="luck">
+          <div class="luck-row">
+            <span class="luck-label">ラッキーアイテム</span>
+            <span class="luck-value" id="result-item"></span>
+          </div>
+          <div class="luck-row">
+            <span class="luck-label">ラッキーアクション</span>
+            <span class="luck-value" id="result-action"></span>
+          </div>
+        </div>
+        <p class="date" id="result-date"></p>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="share" type="button">結果を保存・シェア</button>
+      <a class="btn line" id="line" href="https://line.me/S/sticker/49936279" target="_blank" rel="noopener" hidden>このネコのLINEスタンプ</a>
+      <a class="btn ghost" href="https://www.instagram.com/lalatime.jip/" target="_blank" rel="noopener">もっとヘンな猫を見る</a>
+    </div>
+    <p class="disclaimer">※占いはエンタメです。結果を信じるかはキミ次第にゃ。</p>
+  </section>
+
+</div>
+
+<div class="modal" id="card-modal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-label="結果カード">
+    <button class="modal-close" id="card-close" type="button" aria-label="閉じる">×</button>
+    <div class="tabs">
+      <button class="tab is-active" id="tab-feed" type="button" data-kind="feed">フィード用</button>
+      <button class="tab" id="tab-story" type="button" data-kind="story">ストーリー用</button>
+    </div>
+    <p class="modal-hint">画像を長押しで保存できるにゃ</p>
+    <div class="preview">
+      <img id="card-preview" alt="おみくじの結果カード">
+    </div>
+    <p class="modal-status" id="card-status">カードをつくっているにゃ…</p>
+    <a class="btn primary" id="card-download" download="henna-nekomikuji.png">画像を保存する</a>
+    <p class="modal-note">保存できないときは、上の画像を長押しして「写真に追加」を選んでにゃ。</p>
+  </div>
+</div>
+
+<script src="fortunes.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
