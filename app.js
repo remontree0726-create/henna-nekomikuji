@@ -11,7 +11,6 @@
   var FONT_STACK = '"Zen Maru Gothic", "M PLUS Rounded 1c", sans-serif';
 
   var state = null;
-  var fontsPromise = null;
   var imageCache = {};
   var cardCache = null;
   var activeKind = "feed";
@@ -168,12 +167,9 @@
 
   /* ---------- カード ---------- */
 
-  function ensureFonts() {
-    if (fontsPromise) return fontsPromise;
-    if (!document.fonts || !document.fonts.load) {
-      fontsPromise = Promise.resolve();
-      return fontsPromise;
-    }
+  function ensureFonts(texts) {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var sample = texts && texts.length ? texts.join("") : "あいうえおにゃ";
     var specs = [
       '500 40px "Zen Maru Gothic"',
       '700 40px "Zen Maru Gothic"',
@@ -181,12 +177,20 @@
       '700 40px "M PLUS Rounded 1c"',
       '800 40px "M PLUS Rounded 1c"'
     ];
-    fontsPromise = Promise.all(specs.map(function (spec) {
-      return document.fonts.load(spec, "あいうえおにゃ").catch(function () {});
+    return Promise.all(specs.map(function (spec) {
+      return document.fonts.load(spec, sample).catch(function () {});
     })).then(function () {
       return document.fonts.ready;
     }).catch(function () {});
-    return fontsPromise;
+  }
+
+  function cardTexts() {
+    var grade = DATA.grades[state.grade];
+    return [
+      grade.name, DATA.topics[state.topic].label, state.fortune, state.item, state.action,
+      "今日のおみくじ", "ヘンな猫みくじ", "ラッキーアイテム", "ラッキーアクション",
+      dateLabel(state.date), "#ヘンな猫みくじ", "0123456789.✦"
+    ];
   }
 
   function loadImage(src) {
@@ -224,7 +228,7 @@
   }
 
   function wrapJa(ctx, text, maxWidth) {
-    var noStart = "、。，．！？）」』】〕ーぁぃぅぇぉっゃゅょゎァィゥェォッャュョ";
+    var noStart = "、。，．！？）」』】〕ーぁぃぅぇぉっゃゅょゎんァィゥェォッャュョ";
     var lines = [];
     var line = "";
     var chars = Array.from(text);
@@ -302,6 +306,7 @@
   }
 
   async function renderCard(kind) {
+    await ensureFonts(cardTexts());
     var size = CARD_SIZES[kind];
     var L = cardLayout(kind);
     var W = size.w;
@@ -501,7 +506,7 @@
     el.status.textContent = "カードをつくっているにゃ…";
     el.preview.removeAttribute("src");
     try {
-      await ensureFonts();
+      await ensureFonts(cardTexts());
       var feed = await renderCard("feed");
       var story = await renderCard("story");
       cardCache = {
