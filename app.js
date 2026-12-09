@@ -366,7 +366,7 @@
     ctx.beginPath();
     ctx.arc(L.catCX, L.catCY, L.catR - 4, 0, Math.PI * 2);
     ctx.clip();
-    var box = (L.catR - 4) * 2 * 0.94;
+    var box = (L.catR - 4) * 2 * 1.06;
     var scale = Math.min(box / img.width, box / img.height);
     var dw = img.width * scale;
     var dh = img.height * scale;
@@ -495,7 +495,7 @@
     document.body.style.overflow = "hidden";
     if (cardCache && cardCache.date === state.date && cardCache.grade === state.grade) {
       setTab(activeKind);
-      el.status.textContent = "画像を長押しで保存できるにゃ";
+      el.status.textContent = "できたにゃ。保存してシェアしてね。";
       return;
     }
     el.status.textContent = "カードをつくっているにゃ…";
@@ -511,7 +511,7 @@
         story: story.toDataURL("image/png")
       };
       setTab("feed");
-      el.status.textContent = "画像を長押しで保存できるにゃ";
+      el.status.textContent = "できたにゃ。保存してシェアしてね。";
     } catch (e) {
       el.status.textContent = "カードをつくれなかったにゃ。もう一度ためしてみて。";
     }
