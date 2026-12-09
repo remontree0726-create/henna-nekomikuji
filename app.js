@@ -6,6 +6,15 @@
   /* スタンプ販売開始後に true にすると、LINEスタンプのボタンが出るにゃ */
   var LINE_STICKER_RELEASED = false;
 
+  /* LINEスタンプのストアURLにゃ。
+     ※ 49936279 は「スタンプ制作者ページ」の番号で、LINE STORE の商品ページでは 404 になる。
+     ※ 販売が始まったら、LINE STORE の商品ページ
+        https://line.me/S/sticker/【ストア番号】 の数字（ストア番号）を確認して、
+        下のURLの番号をそのストア番号に差し替えるにゃ。
+     ※ 差し替えるまでは LINE_STICKER_RELEASED = false のままにして、ボタンを出さないにゃ。
+     ※ 例: 犬の2弾は 制作者 49926307 / ストア 38598534 で、番号が別だったにゃ。 */
+  var LINE_STICKER_URL = "https://line.me/S/sticker/49936279";
+
   var STORAGE_KEY = "henna-nekomikuji.result.v1";
   var CARD_SIZES = { feed: { w: 1080, h: 1350 }, story: { w: 1080, h: 1920 } };
   var FONT_STACK = '"Zen Maru Gothic", "M PLUS Rounded 1c", sans-serif';
@@ -102,6 +111,12 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
+  function poolFor(kind, topic, grade) {
+    var table = DATA[kind + "ByTopicGrade"];
+    if (table && table[topic] && table[topic][grade]) return table[topic][grade];
+    return DATA[kind];
+  }
+
   function drawMikuji(topic) {
     if (state) {
       showResult(true);
@@ -113,8 +128,8 @@
       topic: topic,
       grade: grade,
       fortune: pickOne(DATA.fortunes[topic][grade]),
-      item: pickOne(DATA.items),
-      action: pickOne(DATA.actions)
+      item: pickOne(poolFor("items", topic, grade)),
+      action: pickOne(poolFor("actions", topic, grade))
     };
     saveResult(state);
     showResult(false);
@@ -130,6 +145,20 @@
     });
   }
 
+  /* 今日もう引いた日は、お悩みボタンを選び直せないにゃ */
+  function setTopicsLocked(locked) {
+    Array.prototype.forEach.call(el.topics.children, function (btn) {
+      if (locked) {
+        btn.disabled = true;
+        btn.setAttribute("aria-disabled", "true");
+      } else {
+        btn.disabled = false;
+        btn.removeAttribute("aria-disabled");
+      }
+    });
+    el.topics.classList.toggle("is-locked", locked);
+  }
+
   function showHome() {
     el.home.hidden = false;
     el.result.hidden = true;
@@ -137,11 +166,11 @@
       el.homeAgain.hidden = false;
       el.drawLabel.textContent = "今日のおみくじを見る";
       selectTopic(state.topic);
-      el.topics.classList.add("is-locked");
+      setTopicsLocked(true);
     } else {
       el.homeAgain.hidden = true;
       el.drawLabel.textContent = "みくじを引く";
-      el.topics.classList.remove("is-locked");
+      setTopicsLocked(false);
     }
     window.scrollTo(0, 0);
   }
@@ -156,7 +185,7 @@
     el.resultTopic.textContent = DATA.topics[state.topic].label;
     el.resultGrade.textContent = grade.name;
     el.resultGrade.style.color = grade.color;
-    el.resultFortune.textContent = state.fortune;
+    el.resultFortune.innerHTML = jpBreakHtml(state.fortune);
     el.resultItem.textContent = state.item;
     el.resultAction.textContent = state.action;
     el.resultDate.textContent = dateLabel(state.date);
@@ -189,7 +218,7 @@
     return [
       grade.name, DATA.topics[state.topic].label, state.fortune, state.item, state.action,
       "今日のおみくじ", "ヘンな猫みくじ", "ラッキーアイテム", "ラッキーアクション",
-      dateLabel(state.date), "#ヘンな猫みくじ", "0123456789.✦"
+      dateLabel(state.date), "#ヘンな猫みくじ", "lala time", "0123456789.✦"
     ];
   }
 
@@ -227,28 +256,159 @@
     return ctx.measureText(text).width;
   }
 
-  function wrapJa(ctx, text, maxWidth) {
-    var noStart = "、。，．！？）」』】〕ーぁぃぅぇぉっゃゅょゎんァィゥェォッャュョ";
-    var lines = [];
+  /* ---------- 日本語の改行（単語の途中で切らない） ---------- */
+
+  var JA_NO_LINE_START = "、。，．！？）」』】〕ー」』】ゝゞ々～・：；ぁぃぅぇぉっゃゅょゎんァィゥェォッャュョヵヶ";
+  var JA_ATTACH = ["の", "は", "が", "を", "に", "で", "と", "へ", "や", "か", "も", "ね", "よ", "な", "わ", "ぞ", "さ", "て", "た", "だ", "です", "ます", "から", "まで", "より", "ほど", "だけ", "しか", "でも", "には", "では", "との", "って", "ばかり", "くらい", "ぐらい"];
+
+  function scriptOf(ch) {
+    if (/[\u3040-\u309F]/.test(ch)) return "hira";
+    if (/[\u30A0-\u30FF\u31F0-\u31FF]/.test(ch)) return "kata";
+    if (/[\u4E00-\u9FFF\u3005\u3006]/.test(ch)) return "kanji";
+    if (/[A-Za-zＡ-Ｚａ-ｚ]/.test(ch)) return "latin";
+    if (/[0-9０-９]/.test(ch)) return "digit";
+    if (/[、。，．！？!?]/.test(ch)) return "punct";
+    return "other";
+  }
+
+  /* Intl.Segmenter が使えないときの代替: 文字種（ひらがな・カタカナ・漢字…）の変わり目で区切る */
+  function fallbackSegmentJa(text) {
+    var tokens = [];
+    var buf = "";
+    var prev = "";
+    Array.from(text).forEach(function (ch) {
+      var kind = scriptOf(ch);
+      if (buf && kind === "punct") {
+        tokens.push(buf + ch);
+        buf = "";
+        prev = "";
+        return;
+      }
+      if (buf && kind !== prev) {
+        tokens.push(buf);
+        buf = ch;
+        prev = kind;
+        return;
+      }
+      buf += ch;
+      prev = kind;
+    });
+    if (buf) tokens.push(buf);
+    return tokens;
+  }
+
+  /* 行頭に来られない語（句読点・助詞など）は前の語にくっつける */
+  function mergeAttachJa(tokens) {
+    var out = [];
+    tokens.forEach(function (tok) {
+      if (!tok) return;
+      var first = tok.charAt(0);
+      var attach = JA_NO_LINE_START.indexOf(first) !== -1 || JA_ATTACH.indexOf(tok) !== -1;
+      if (attach && out.length) out[out.length - 1] += tok;
+      else out.push(tok);
+    });
+    return out;
+  }
+
+  function segmentJa(text) {
+    var tokens = [];
+    if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+      try {
+        var seg = new Intl.Segmenter("ja", { granularity: "word" });
+        Array.from(seg.segment(text)).forEach(function (part) {
+          if (part && part.segment) tokens.push(part.segment);
+        });
+      } catch (e) {
+        tokens = [];
+      }
+    }
+    if (!tokens.length) tokens = fallbackSegmentJa(text);
+    return mergeAttachJa(tokens);
+  }
+
+  function splitSentencesJa(text) {
+    var out = [];
+    var buf = "";
+    Array.from(text).forEach(function (ch) {
+      buf += ch;
+      if ("。？！".indexOf(ch) !== -1) {
+        out.push(buf);
+        buf = "";
+      }
+    });
+    if (buf) out.push(buf);
+    return out;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  /* ウェブ画面用: 文の切れ目と単語の切れ目にだけ <wbr> を入れる */
+  function jpBreakHtml(text) {
+    var html = "";
+    splitSentencesJa(text).forEach(function (sentence, si) {
+      if (si > 0) html += "<wbr>";
+      segmentJa(sentence).forEach(function (token, ti) {
+        if (ti > 0) html += "<wbr>";
+        html += escapeHtml(token);
+      });
+    });
+    return html;
+  }
+
+  /* 1語が長すぎるときだけ、最後の手段として文字単位で割る */
+  function hardSplitJa(ctx, token, maxWidth) {
+    var out = [];
     var line = "";
-    var chars = Array.from(text);
-    for (var i = 0; i < chars.length; i++) {
-      var ch = chars[i];
+    Array.from(token).forEach(function (ch) {
       var test = line + ch;
       if (line && measure(ctx, test) > maxWidth) {
-        if (noStart.indexOf(ch) !== -1) {
-          lines.push(test);
-          line = "";
-        } else {
-          lines.push(line);
-          line = ch;
-        }
+        out.push(line);
+        line = ch;
       } else {
         line = test;
       }
-    }
-    if (line) lines.push(line);
-    return lines;
+    });
+    if (line) out.push(line);
+    return out;
+  }
+
+  /* カード用: まず「。」「？」「！」で行を分け、1行に入りきらないときだけ単語の切れ目で折る */
+  function wrapJa(ctx, text, maxWidth) {
+    var lines = [];
+    splitSentencesJa(text).forEach(function (sentence) {
+      var s = sentence.trim();
+      if (!s) return;
+      if (measure(ctx, s) <= maxWidth) {
+        lines.push(s);
+        return;
+      }
+      var line = "";
+      segmentJa(s).forEach(function (token) {
+        if (!line && measure(ctx, token) > maxWidth) {
+          var chunks = hardSplitJa(ctx, token, maxWidth);
+          for (var i = 0; i < chunks.length - 1; i++) lines.push(chunks[i]);
+          line = chunks[chunks.length - 1];
+          return;
+        }
+        var test = line + token;
+        if (line && measure(ctx, test) > maxWidth) {
+          if (JA_NO_LINE_START.indexOf(token.charAt(0)) !== -1) {
+            /* 行頭に来られない文字は、少しはみ出しても前の行にぶら下げる */
+            lines.push(test);
+            line = "";
+          } else {
+            lines.push(line);
+            line = token;
+          }
+        } else {
+          line = test;
+        }
+      });
+      if (line) lines.push(line);
+    });
+    return lines.length ? lines : [text];
   }
 
   function spacedText(ctx, text, x, y, spacing, align) {
@@ -466,12 +626,23 @@
       ctx.textBaseline = "alphabetic";
     });
 
-    /* 日付とハッシュタグ */
-    ctx.fillStyle = "#a88c74";
+    /* 日付・ハッシュタグと、小さな「lala time」（URLとQRは入れないにゃ） */
+    var footerMain = dateLabel(state.date) + "　#ヘンな猫みくじ";
+    var footerBrand = "lala time";
+    var brandSize = Math.round(L.footerSize * 0.82);
     setFont(ctx, L.footerSize, 700);
-    ctx.textAlign = "center";
-    ctx.fillText(dateLabel(state.date) + "　#ヘンな猫みくじ", W / 2, L.footerY);
+    var footerMainW = measure(ctx, footerMain);
+    setFont(ctx, brandSize, 700);
+    var footerBrandW = measure(ctx, footerBrand);
+    var footerGap = L.footerSize * 0.55;
+    var footerStart = W / 2 - (footerMainW + footerGap + footerBrandW) / 2;
     ctx.textAlign = "left";
+    setFont(ctx, L.footerSize, 700);
+    ctx.fillStyle = "#a88c74";
+    ctx.fillText(footerMain, footerStart, L.footerY);
+    setFont(ctx, brandSize, 700);
+    ctx.fillStyle = "#bfa78f";
+    ctx.fillText(footerBrand, footerStart + footerMainW + footerGap, L.footerY);
 
     return canvas;
   }
@@ -552,6 +723,7 @@
 
   function init() {
     buildTopics();
+    el.line.href = LINE_STICKER_URL;
     el.line.hidden = !LINE_STICKER_RELEASED;
 
     state = loadSaved();
