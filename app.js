@@ -411,6 +411,29 @@
     return lines.length ? lines : [text];
   }
 
+  /* 1行だけ極端に短くならないように、行数を変えずに幅を詰めてバランスを取る */
+  function lineMinWidth(ctx, lines) {
+    var min = Infinity;
+    lines.forEach(function (l) { min = Math.min(min, measure(ctx, l)); });
+    return min;
+  }
+
+  function wrapJaBalanced(ctx, text, maxWidth) {
+    var best = wrapJa(ctx, text, maxWidth);
+    if (best.length < 2) return best;
+    var bestMin = lineMinWidth(ctx, best);
+    for (var w = maxWidth - 10; w >= maxWidth * 0.6; w -= 10) {
+      var trial = wrapJa(ctx, text, w);
+      if (trial.length !== best.length) continue;
+      var m = lineMinWidth(ctx, trial);
+      if (m > bestMin + 2) {
+        best = trial;
+        bestMin = m;
+      }
+    }
+    return best;
+  }
+
   function spacedText(ctx, text, x, y, spacing, align) {
     var chars = Array.from(text);
     var widths = chars.map(function (ch) { return measure(ctx, ch); });
@@ -582,7 +605,7 @@
 
     /* ひとこと */
     setFont(ctx, L.fortuneSize, 700);
-    var lines = wrapJa(ctx, state.fortune, L.fortuneMaxW);
+    var lines = wrapJaBalanced(ctx, state.fortune, L.fortuneMaxW);
     ctx.fillStyle = "#4a3526";
     ctx.textAlign = "center";
     lines.forEach(function (line, i) {
