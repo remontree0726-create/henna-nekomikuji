@@ -3,8 +3,9 @@
 
   var DATA = window.NEKO_DATA;
 
-  /* スタンプ販売開始後に true にすると、LINEスタンプのボタンが出るにゃ */
-  var LINE_STICKER_RELEASED = false;
+  /* スタンプ販売開始後に true にすると、LINEスタンプのボタンが出るにゃ
+     ※ 2026-12-10 第1弾「ヘンな猫みくじ」販売開始にて true にしたにゃ */
+  var LINE_STICKER_RELEASED = true;
 
   /* LINEスタンプのストアURLにゃ。
      ※ 49936279 は「スタンプ制作者ページ」の番号で、LINE STORE の商品ページでは 404 になる。
@@ -12,8 +13,9 @@
         https://line.me/S/sticker/【ストア番号】 の数字（ストア番号）を確認して、
         下のURLの番号をそのストア番号に差し替えるにゃ。
      ※ 差し替えるまでは LINE_STICKER_RELEASED = false のままにして、ボタンを出さないにゃ。
-     ※ 例: 犬の2弾は 制作者 49926307 / ストア 38598534 で、番号が別だったにゃ。 */
-  var LINE_STICKER_URL = "https://line.me/S/sticker/49936279";
+     ※ 例: 犬の2弾は 制作者 49926307 / ストア 38598534 で、番号が別だったにゃ。
+     ※ 猫みくじ 第1弾: 制作者 49936279 / ストア 38617542（2026-12-10 販売開始・確認済み） */
+  var LINE_STICKER_URL = "https://line.me/S/sticker/38617542";
 
   var STORAGE_KEY = "henna-nekomikuji.result.v1";
   var CARD_SIZES = { feed: { w: 1080, h: 1350 }, story: { w: 1080, h: 1920 } };
