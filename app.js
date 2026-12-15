@@ -855,7 +855,7 @@
     if (SHINSHUN.docTitle) document.title = SHINSHUN.docTitle;
     if (el.brandSub && SHINSHUN.brandSub) el.brandSub.textContent = SHINSHUN.brandSub;
     if (el.brandTitle) el.brandTitle.textContent = SHINSHUN.title;
-    if (el.lead && SHINSHUN.lead) el.lead.textContent = SHINSHUN.lead;
+    if (el.lead && SHINSHUN.lead) el.lead.innerHTML = jpBreakHtml(SHINSHUN.lead);
     if (el.homeCat && SHINSHUN.homeCat) {
       el.homeCat.src = "assets/" + SHINSHUN.homeCat;
       el.homeCat.alt = "着物を着た茶トラ猫のイラスト";

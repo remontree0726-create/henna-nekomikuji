@@ -635,6 +635,10 @@ body.is-shinshun .lead {
   color: #7a2a1c;
   font-size: 17px;
   line-height: 1.6;
+  /* 単語の途中で折らないにゃ（<wbr> の位置だけで折れる） */
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-break: strict;
 }
 
 body.is-shinshun .cat-stage::before {
