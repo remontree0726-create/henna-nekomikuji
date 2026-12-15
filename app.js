@@ -198,13 +198,19 @@
       return;
     }
     var grade = pickGrade();
+    var item = pickOne(poolFor("items", topic, grade));
+    /* 「こたつ」と「こたつで昼寝」みたいに同じものが並ばないように、かぶるアクションは候補から外すにゃ */
+    var actionPool = poolFor("actions", topic, grade).filter(function (a) {
+      return a.indexOf(item) === -1;
+    });
+    var action = pickOne(actionPool.length ? actionPool : poolFor("actions", topic, grade));
     state = {
       date: jstDateKey(),
       topic: topic,
       grade: grade,
       fortune: pickOne(fortunePool(topic, grade)),
-      item: pickOne(poolFor("items", topic, grade)),
-      action: pickOne(poolFor("actions", topic, grade)),
+      item: item,
+      action: action,
       mode: MODE
     };
     saveResult(state);
