@@ -627,13 +627,14 @@ body.is-shinshun .brand-sub {
 
 body.is-shinshun .brand-title {
   color: #b3141a;
-  font-size: clamp(23px, 7.4vw, 33px);
+  /* 「ヘンな猫みくじ 初みくじ」が1行に収まる大きさにゃ（狭い画面でも折れないように） */
+  font-size: clamp(20px, 6.6vw, 32px);
   letter-spacing: 0.02em;
 }
 
 body.is-shinshun .lead {
   color: #7a2a1c;
-  font-size: 17px;
+  font-size: 16px;
   line-height: 1.6;
   /* 単語の途中で折らないにゃ（<wbr> の位置だけで折れる） */
   word-break: keep-all;
