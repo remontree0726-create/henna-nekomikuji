@@ -16,6 +16,20 @@
      ※ 例: 犬の2弾は 制作者 49926307 / ストア 38598534 で、番号が別だったにゃ。
      ※ 猫みくじ 第1弾: 制作者 49936279 / ストア 38617542（2026-12-10 販売開始・確認済み） */
   var LINE_STICKER_URL = "https://line.me/S/sticker/38617542";
+  var LINE_STICKER_LABEL = "このネコのLINEスタンプ";
+
+  /* ---------- 初みくじ（新春版）の設定にゃ ----------
+     ※ 2027-01-01 00:00 〜 2027-01-07 23:59（日本時間）のあいだだけ新春版にするにゃ。
+     ※ 1/8 00:00 からは、だれも何もしなくても、このままいつもの版に戻るにゃ。
+     ※ 日本時間は夏時間がないので、+09:00 固定の時刻で比べるにゃ（端末の時間帯に左右されない）。
+     ※ データは fortunes-shinshun.js（いつもの fortunes.js には手を入れないにゃ）。 */
+  var SHINSHUN = window.NEKO_SHINSHUN || null;
+  var SHINSHUN_START = Date.parse("2027-01-01T00:00:00+09:00");
+  var SHINSHUN_END = Date.parse("2027-01-08T00:00:00+09:00"); /* 1/8 00:00 から通常版 */
+  var STORAGE_KEY_SHINSHUN = "henna-nekomikuji.result.shinshun.v1";
+
+  var MODE = "normal";   /* "normal" か "shinshun" */
+  var PREVIEW = false;   /* ?preview=shinshun で見ているか */
 
   var STORAGE_KEY = "henna-nekomikuji.result.v1";
   var CARD_SIZES = { feed: { w: 1080, h: 1350 }, story: { w: 1080, h: 1920 } };
@@ -50,7 +64,13 @@
     tabStory: document.getElementById("tab-story"),
     preview: document.getElementById("card-preview"),
     status: document.getElementById("card-status"),
-    download: document.getElementById("card-download")
+    download: document.getElementById("card-download"),
+    brandSub: document.getElementById("brand-sub"),
+    brandTitle: document.getElementById("brand-title"),
+    homeCat: document.getElementById("home-cat"),
+    lead: document.getElementById("lead"),
+    bandSmall: document.getElementById("band-small"),
+    bandTitle: document.getElementById("band-title")
   };
 
   /* ---------- 日付・保存 ---------- */
@@ -73,14 +93,21 @@
     return key.replace(/-/g, ".");
   }
 
+  function storageKey() {
+    return MODE === "shinshun" ? STORAGE_KEY_SHINSHUN : STORAGE_KEY;
+  }
+
   function loadSaved() {
+    /* プレビューで見ているときは「今日もう引いた」にしないにゃ */
+    if (PREVIEW) return null;
     try {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
+      var raw = window.localStorage.getItem(storageKey());
       if (!raw) return null;
       var obj = JSON.parse(raw);
       if (!obj || obj.date !== jstDateKey()) return null;
       if (!obj.topic || !obj.grade || !obj.fortune) return null;
       if (!DATA.topics[obj.topic] || !DATA.grades[obj.grade]) return null;
+      if (obj.mode && obj.mode !== MODE) return null;
       return obj;
     } catch (e) {
       return null;
@@ -88,11 +115,34 @@
   }
 
   function saveResult(obj) {
+    /* プレビューで引いた結果は記録に残さないにゃ（通常版の「今日もう引いた」も動かさない） */
+    if (PREVIEW) return;
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+      window.localStorage.setItem(storageKey(), JSON.stringify(obj));
     } catch (e) {
       /* 保存できない環境でも、その回だけは結果を見せにゃ */
     }
+  }
+
+  /* ---------- 新春版の判定 ---------- */
+
+  function hasPreviewFlag() {
+    try {
+      var q = window.location.search || "";
+      return /(?:^|[?&])preview=shinshun(?:&|$)/.test(q);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function inShinshunPeriod(nowMs) {
+    var t = typeof nowMs === "number" ? nowMs : Date.now();
+    return t >= SHINSHUN_START && t < SHINSHUN_END;
+  }
+
+  function setupMode() {
+    PREVIEW = hasPreviewFlag();
+    MODE = ((PREVIEW || inShinshunPeriod()) && SHINSHUN) ? "shinshun" : "normal";
   }
 
   /* ---------- おみくじ ---------- */
@@ -113,14 +163,37 @@
     return list[Math.floor(Math.random() * list.length)];
   }
 
+  function isShinshun() {
+    return MODE === "shinshun" && !!SHINSHUN;
+  }
+
+  /* 等級の絵と色にゃ。新春版のあいだだけ、着物とこたつの絵に差し替えるにゃ */
+  function gradeInfo(grade) {
+    var base = DATA.grades[grade];
+    if (!base) return null;
+    if (isShinshun() && SHINSHUN.grades && SHINSHUN.grades[grade]) {
+      var over = SHINSHUN.grades[grade];
+      return { name: base.name, weight: base.weight, image: over.image, color: over.color };
+    }
+    return base;
+  }
+
+  function fortunePool(topic, grade) {
+    var table = isShinshun() ? SHINSHUN.fortunes : DATA.fortunes;
+    if (table && table[topic] && table[topic][grade]) return table[topic][grade];
+    return DATA.fortunes[topic][grade];
+  }
+
   function poolFor(kind, topic, grade) {
+    if (isShinshun() && SHINSHUN[kind]) return SHINSHUN[kind];
     var table = DATA[kind + "ByTopicGrade"];
     if (table && table[topic] && table[topic][grade]) return table[topic][grade];
     return DATA[kind];
   }
 
   function drawMikuji(topic) {
-    if (state) {
+    /* プレビューは「今日もう引いた」にしないので、押すたびに引き直せるにゃ */
+    if (state && !PREVIEW) {
       showResult(true);
       return;
     }
@@ -129,9 +202,10 @@
       date: jstDateKey(),
       topic: topic,
       grade: grade,
-      fortune: pickOne(DATA.fortunes[topic][grade]),
+      fortune: pickOne(fortunePool(topic, grade)),
       item: pickOne(poolFor("items", topic, grade)),
-      action: pickOne(poolFor("actions", topic, grade))
+      action: pickOne(poolFor("actions", topic, grade)),
+      mode: MODE
     };
     saveResult(state);
     showResult(false);
@@ -164,7 +238,7 @@
   function showHome() {
     el.home.hidden = false;
     el.result.hidden = true;
-    if (state) {
+    if (state && !PREVIEW) {
       el.homeAgain.hidden = false;
       el.drawLabel.textContent = "今日のおみくじを見る";
       selectTopic(state.topic);
@@ -179,7 +253,7 @@
 
   function showResult(isRepeat) {
     if (!state) return;
-    var grade = DATA.grades[state.grade];
+    var grade = gradeInfo(state.grade);
     el.home.hidden = true;
     el.result.hidden = false;
     el.resultCat.src = "assets/" + grade.image;
@@ -216,12 +290,50 @@
   }
 
   function cardTexts() {
-    var grade = DATA.grades[state.grade];
+    var grade = gradeInfo(state.grade);
+    var bandTitle = isShinshun() ? SHINSHUN.bandTitle : "ヘンな猫みくじ";
+    var bandSmall = isShinshun() ? SHINSHUN.bandSmall : "今日のおみくじ";
     return [
       grade.name, DATA.topics[state.topic].label, state.fortune, state.item, state.action,
-      "今日のおみくじ", "ヘンな猫みくじ", "ラッキーアイテム", "ラッキーアクション",
+      bandSmall, bandTitle, "ラッキーアイテム", "ラッキーアクション",
       dateLabel(state.date), "#ヘンな猫みくじ", "lala time", "0123456789.✦"
     ];
+  }
+
+  /* カードの色にゃ。新春版は赤と金にするにゃ（文字と大きさはいつもの版と同じ） */
+  var CARD_THEMES = {
+    normal: {
+      bgTop: "#fffaf0", bgMid: "#fff3e2", bgBottom: "#ffeacc",
+      decor1: "rgba(255, 214, 165, 0.35)", decor2: "rgba(252, 224, 228, 0.55)",
+      band: "#d8392f", bandDot: "#cf3329",
+      bandSmall: "今日のおみくじ", bandSmallColor: "rgba(255, 255, 255, 0.92)",
+      bandTitle: "ヘンな猫みくじ", bandTitleColor: "#ffffff",
+      frame: null,
+      catBg: "#fffdf8", catShadow: "rgba(184, 118, 48, 0.28)", catRing: "#f3cc96",
+      star: "#f5a03c",
+      pillBg: "#fffdf8", pillBorder: "#f0cfa6", pillText: "#8a6e58",
+      fortune: "#4a3526",
+      luckBg: "#fff4e4", luckBorder: "#eecfa4",
+      luckChipBg: "#fce0e4", luckChipFg: "#b4505e", luckText: "#4a3526"
+    },
+    shinshun: {
+      bgTop: "#fffdf5", bgMid: "#fff3dc", bgBottom: "#fbe2ba",
+      decor1: "rgba(217, 164, 65, 0.26)", decor2: "rgba(179, 20, 26, 0.10)",
+      band: "#b3141a", bandDot: "#c2181f",
+      bandSmall: "初みくじ 2027", bandSmallColor: "rgba(255, 223, 140, 0.96)",
+      bandTitle: "ヘンな猫みくじ", bandTitleColor: "#fffdf5",
+      frame: "rgba(217, 164, 65, 0.75)",
+      catBg: "#fffdf6", catShadow: "rgba(179, 20, 26, 0.20)", catRing: "#d9a441",
+      star: "#d9a441",
+      pillBg: "#fffaf0", pillBorder: "#e0bf76", pillText: "#8a5a2b",
+      fortune: "#5b2418",
+      luckBg: "#fffaea", luckBorder: "#e6c983",
+      luckChipBg: "#f7dcd8", luckChipFg: "#a8252b", luckText: "#4a2417"
+    }
+  };
+
+  function cardTheme() {
+    return isShinshun() ? CARD_THEMES.shinshun : CARD_THEMES.normal;
   }
 
   function loadImage(src) {
@@ -496,7 +608,8 @@
     var L = cardLayout(kind);
     var W = size.w;
     var H = size.h;
-    var grade = DATA.grades[state.grade];
+    var T = cardTheme();
+    var grade = gradeInfo(state.grade);
     var topicLabel = DATA.topics[state.topic].label;
 
     var canvas = document.createElement("canvas");
@@ -508,45 +621,41 @@
 
     /* 背景 */
     var bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, "#fffaf0");
-    bg.addColorStop(0.55, "#fff3e2");
-    bg.addColorStop(1, "#ffeacc");
+    bg.addColorStop(0, T.bgTop);
+    bg.addColorStop(0.55, T.bgMid);
+    bg.addColorStop(1, T.bgBottom);
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = "rgba(255, 214, 165, 0.35)";
-    ctx.beginPath();
-    ctx.arc(W - 40, H * 0.72, 210, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(252, 224, 228, 0.55)";
-    ctx.beginPath();
-    ctx.arc(60, H * 0.38, 170, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillStyle = T.decor1;
+    ctx.beginPath(); ctx.arc(W - 40, H * 0.72, 210, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = T.decor2;
+    ctx.beginPath(); ctx.arc(60, H * 0.38, 170, 0, Math.PI * 2); ctx.fill();
 
     /* 上の赤い帯 */
-    ctx.fillStyle = "#d8392f";
+    ctx.fillStyle = T.band;
     ctx.fillRect(0, 0, W, L.bandH);
-    ctx.fillStyle = "#cf3329";
+    ctx.fillStyle = T.bandDot;
     for (var bx = 0; bx < W; bx += 54) {
       ctx.beginPath();
       ctx.arc(bx + 27, L.bandH - 12, 27, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.fillStyle = T.bandSmallColor;
     setFont(ctx, L.bandSmall, 700);
-    spacedText(ctx, "今日のおみくじ", W / 2, L.bandH * 0.42, L.bandSmall * 0.34, "center");
+    spacedText(ctx, T.bandSmall, W / 2, L.bandH * 0.42, L.bandSmall * 0.34, "center");
 
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = T.bandTitleColor;
     setFont(ctx, L.bandTitle, 900);
-    spacedText(ctx, "ヘンな猫みくじ", W / 2, L.bandH * 0.42 + L.bandTitle * 0.95, L.bandTitle * 0.1, "center");
+    spacedText(ctx, T.bandTitle, W / 2, L.bandH * 0.42 + L.bandTitle * 0.95, L.bandTitle * 0.1, "center");
 
     /* ネコ */
     ctx.save();
-    ctx.shadowColor = "rgba(184, 118, 48, 0.28)";
+    ctx.shadowColor = T.catShadow;
     ctx.shadowBlur = 36;
     ctx.shadowOffsetY = 14;
-    ctx.fillStyle = "#fffdf8";
+    ctx.fillStyle = T.catBg;
     ctx.beginPath();
     ctx.arc(L.catCX, L.catCY, L.catR, 0, Math.PI * 2);
     ctx.fill();
@@ -563,7 +672,7 @@
     ctx.drawImage(img, L.catCX - dw / 2, L.catCY - dh / 2, dw, dh);
     ctx.restore();
 
-    ctx.strokeStyle = "#f3cc96";
+    ctx.strokeStyle = T.catRing;
     ctx.lineWidth = 12;
     ctx.beginPath();
     ctx.arc(L.catCX, L.catCY, L.catR, 0, Math.PI * 2);
@@ -577,7 +686,7 @@
     var totalGradeW = gradeW + step * (Array.from(gradeText).length - 1);
     var half = totalGradeW / 2 + L.gradeSize * 0.3;
 
-    ctx.fillStyle = "#f5a03c";
+    ctx.fillStyle = T.star;
     setFont(ctx, L.gradeSize * 0.34, 700);
     ctx.textAlign = "center";
     ctx.fillText("✦", W / 2 - half, L.gradeY - L.gradeSize * 0.3);
@@ -594,12 +703,12 @@
     var pillTextW = measure(ctx, topicLabel);
     var pillW = pillTextW + L.pillH * 1.5;
     rounded(ctx, W / 2 - pillW / 2, L.pillY, pillW, L.pillH, L.pillH / 2);
-    ctx.fillStyle = "#fffdf8";
+    ctx.fillStyle = T.pillBg;
     ctx.fill();
-    ctx.strokeStyle = "#f0cfa6";
+    ctx.strokeStyle = T.pillBorder;
     ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = "#8a6e58";
+    ctx.fillStyle = T.pillText;
     ctx.textBaseline = "middle";
     ctx.fillText(topicLabel, W / 2, L.pillY + L.pillH / 2 + 2);
     ctx.textBaseline = "alphabetic";
@@ -608,7 +717,7 @@
     /* ひとこと */
     setFont(ctx, L.fortuneSize, 700);
     var lines = wrapJaBalanced(ctx, state.fortune, L.fortuneMaxW);
-    ctx.fillStyle = "#4a3526";
+    ctx.fillStyle = T.fortune;
     ctx.textAlign = "center";
     lines.forEach(function (line, i) {
       ctx.fillText(line, W / 2, L.fortuneTop + L.fortuneSize + i * L.fortuneLH);
@@ -621,10 +730,10 @@
     var boxH = L.luckPad * 2 + L.luckRowH * 2 + 14;
     var boxW = 900;
     rounded(ctx, W / 2 - boxW / 2, boxY, boxW, boxH, 28);
-    ctx.fillStyle = "#fff4e4";
+    ctx.fillStyle = T.luckBg;
     ctx.fill();
     ctx.setLineDash([12, 9]);
-    ctx.strokeStyle = "#eecfa4";
+    ctx.strokeStyle = T.luckBorder;
     ctx.lineWidth = 3;
     ctx.stroke();
     ctx.setLineDash([]);
@@ -642,8 +751,8 @@
       var gap = 18;
       var total = cw + gap + vw;
       var startX = W / 2 - total / 2;
-      chip(ctx, startX, rowY, L.luckRowH, row[0], "#fce0e4", "#b4505e", L.luckChip);
-      ctx.fillStyle = "#4a3526";
+      chip(ctx, startX, rowY, L.luckRowH, row[0], T.luckChipBg, T.luckChipFg, L.luckChip);
+      ctx.fillStyle = T.luckText;
       setFont(ctx, L.luckValue, 800);
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
@@ -668,6 +777,14 @@
     setFont(ctx, brandSize, 700);
     ctx.fillStyle = "#bfa78f";
     ctx.fillText(footerBrand, footerStart + footerMainW + footerGap, L.footerY);
+
+    /* 新春版だけ、内側に金の細い縁を入れるにゃ */
+    if (T.frame) {
+      ctx.strokeStyle = T.frame;
+      ctx.lineWidth = 3;
+      rounded(ctx, 22, 22, W - 44, H - 44, 26);
+      ctx.stroke();
+    }
 
     return canvas;
   }
@@ -694,7 +811,7 @@
     if (!state) return;
     el.modal.hidden = false;
     document.body.style.overflow = "hidden";
-    if (cardCache && cardCache.date === state.date && cardCache.grade === state.grade) {
+    if (cardCache && cardCache.date === state.date && cardCache.grade === state.grade && cardCache.mode === MODE) {
       setTab(activeKind);
       el.status.textContent = "できたにゃ。保存してシェアしてね。";
       return;
@@ -708,6 +825,7 @@
       cardCache = {
         date: state.date,
         grade: state.grade,
+        mode: MODE,
         feed: feed.toDataURL("image/png"),
         story: story.toDataURL("image/png")
       };
@@ -721,6 +839,32 @@
   function closeCard() {
     el.modal.hidden = true;
     document.body.style.overflow = "";
+  }
+
+  /* ---------- 新春版の見た目 ---------- */
+
+  function applyMode() {
+    var shinshun = isShinshun();
+    document.body.classList.toggle("is-shinshun", shinshun);
+    if (!shinshun) {
+      el.line.href = LINE_STICKER_URL;
+      el.line.textContent = LINE_STICKER_LABEL;
+      el.line.hidden = !LINE_STICKER_RELEASED;
+      return;
+    }
+    if (SHINSHUN.docTitle) document.title = SHINSHUN.docTitle;
+    if (el.brandSub && SHINSHUN.brandSub) el.brandSub.textContent = SHINSHUN.brandSub;
+    if (el.brandTitle) el.brandTitle.textContent = SHINSHUN.title;
+    if (el.lead && SHINSHUN.lead) el.lead.textContent = SHINSHUN.lead;
+    if (el.homeCat && SHINSHUN.homeCat) {
+      el.homeCat.src = "assets/" + SHINSHUN.homeCat;
+      el.homeCat.alt = "着物を着た茶トラ猫のイラスト";
+    }
+    if (el.bandSmall && SHINSHUN.bandSmall) el.bandSmall.textContent = SHINSHUN.bandSmall;
+    if (el.bandTitle && SHINSHUN.bandTitle) el.bandTitle.textContent = SHINSHUN.bandTitle;
+    el.line.href = SHINSHUN.line.url;
+    el.line.textContent = SHINSHUN.line.label;
+    el.line.hidden = !LINE_STICKER_RELEASED;
   }
 
   /* ---------- 起動 ---------- */
@@ -747,9 +891,9 @@
   }
 
   function init() {
+    setupMode();
+    applyMode();
     buildTopics();
-    el.line.href = LINE_STICKER_URL;
-    el.line.hidden = !LINE_STICKER_RELEASED;
 
     state = loadSaved();
 
@@ -780,5 +924,19 @@
     }
   }
 
-  init();
+  /* 新春版の切り替えで想定外のことが起きても、いつもの版は動くようにしておくにゃ */
+  try {
+    init();
+  } catch (e) {
+    MODE = "normal";
+    PREVIEW = false;
+    try {
+      applyMode();
+      if (!el.topics.children.length) buildTopics();
+      selectTopic("total");
+      showHome();
+    } catch (e2) {
+      /* ここまで来たら、できることはないにゃ */
+    }
+  }
 })();

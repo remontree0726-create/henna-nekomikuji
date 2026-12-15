@@ -18,24 +18,24 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div class="app">
 
   <main id="screen-home" class="screen home">
     <header class="brand">
-      <p class="brand-sub">茶トラ猫が今日のあなたを占うにゃ</p>
-      <h1 class="brand-title">ヘンな猫みくじ</h1>
+      <p class="brand-sub" id="brand-sub">茶トラ猫が今日のあなたを占うにゃ</p>
+      <h1 class="brand-title" id="brand-title">ヘンな猫みくじ</h1>
     </header>
 
     <div class="cat-stage">
       <span class="spark spark-a">✦</span>
       <span class="spark spark-b">✦</span>
-      <img class="cat" src="assets/02-corner-peek.png" alt="のぞきこむ茶トラ猫のイラスト" width="720" height="720">
+      <img class="cat" id="home-cat" src="assets/02-corner-peek.png" alt="のぞきこむ茶トラ猫のイラスト" width="720" height="720">
     </div>
 
-    <p class="lead">今日の運勢、ネコが占ってあげるにゃ</p>
+    <p class="lead" id="lead">今日の運勢、ネコが占ってあげるにゃ</p>
     <p class="lead-small">気になることをひとつ選んでにゃ</p>
 
     <div class="topics" id="topics" role="group" aria-label="占いたいことを選ぶ"></div>
@@ -53,8 +53,8 @@
 
     <div class="omikuji">
       <div class="omikuji-band">
-        <span class="omikuji-band-small">今日のおみくじ</span>
-        <span class="omikuji-band-title">ヘンな猫みくじ</span>
+        <span class="omikuji-band-small" id="band-small">今日のおみくじ</span>
+        <span class="omikuji-band-title" id="band-title">ヘンな猫みくじ</span>
       </div>
       <div class="omikuji-body">
         <p class="again-banner" id="result-again" hidden>今日のみくじはもう引いたにゃ。また明日！</p>
@@ -107,6 +107,7 @@
 </div>
 
 <script src="fortunes.js?v=2"></script>
-<script src="app.js?v=6"></script>
+<script src="fortunes-shinshun.js?v=1"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
